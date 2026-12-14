@@ -1203,6 +1203,105 @@
     resize: vertical;
   }
 
+  
+  /* 听力原文：原位知识点高亮与浮层 */
+  .kp-span {
+    display: inline;
+    background: rgba(247, 234, 182, 0.32);
+    border-bottom: 2px dotted #b88718;
+    border-radius: 5px;
+    padding: 1px 2px 0;
+    transition: background 0.16s ease, border-color 0.16s ease;
+  }
+  .kp-span:hover, .kp-span.kp-active {
+    background: #f7eab6;
+    border-bottom-style: solid;
+    border-bottom-color: #855e14;
+  }
+  .kp-dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9.5px;
+    line-height: 1;
+    color: #855e14;
+    background: #fbf5df;
+    border: 1px solid #e4cf84;
+    border-radius: 999px;
+    width: 15px;
+    height: 15px;
+    margin-left: 2px;
+    vertical-align: super;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.15s;
+  }
+  .kp-span:hover .kp-dot, .kp-span.kp-active .kp-dot {
+    background: #855e14;
+    color: #fff;
+    border-color: #855e14;
+  }
+  .kp-popover {
+    position: fixed;
+    z-index: 1180;
+    width: 330px;
+    max-width: calc(100vw - 24px);
+    background: #fffdf7;
+    color: var(--ink);
+    border: 1px solid #dec678;
+    border-left: 4px solid #b88718;
+    border-radius: 12px;
+    padding: 12px 14px;
+    box-shadow: 0 12px 32px rgba(28, 25, 23, 0.14);
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .kp-popover.show {
+    display: flex;
+    animation: kpFadeIn 0.14s ease-out;
+  }
+  @keyframes kpFadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .kp-pop-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .kp-type-badge {
+    font-size: 11px;
+    font-weight: 700;
+    color: #855e14;
+    background: #fbf5df;
+    border: 1px solid #e4cf84;
+    padding: 1px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .kp-pop-phrase {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--accent);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+  }
+  .kp-pop-title {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.35;
+  }
+  .kp-pop-detail {
+    font-size: 13.5px;
+    color: var(--ink-secondary);
+    line-height: 1.55;
+  }
+
   .sync-dot {
     width: 7px;
     height: 7px;
@@ -1299,6 +1398,14 @@
       width: auto !important;
       max-width: none;
       max-height: 55vh;
+    }
+    .kp-popover {
+      left: 10px !important;
+      right: 10px !important;
+      bottom: 10px !important;
+      top: auto !important;
+      width: auto !important;
+      max-width: none;
     }
   }
 </style>
@@ -1576,6 +1683,25 @@
     </button>
   </div>
 </div>
+
+<!-- 听力原位知识点解析浮层 -->
+<div class="kp-popover" id="kpPopover" onmouseenter="cancelHideKp()" onmouseleave="scheduleHideKp()">
+  <div class="kp-pop-top">
+    <span class="kp-type-badge" id="kpType">语法</span>
+    <span class="kp-pop-phrase" id="kpPhrase"></span>
+    <div style="display:flex;align-items:center;gap:4px;">
+      <button class="icon-btn" style="width:26px;height:26px;" onclick="speakText(currentKpPhrase, 0.88)" title="朗读该短语">
+        <svg class="ico ico-sm" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+      </button>
+      <button class="icon-btn" style="width:26px;height:26px;" onclick="hideKpPopover()" title="关闭">
+        <svg class="ico ico-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="kp-pop-title" id="kpTitle"></div>
+  <div class="kp-pop-detail" id="kpDetail"></div>
+</div>
+
 
 <script>
 // ==================== SVG 线条图标助手 ====================
@@ -4843,6 +4969,7 @@ function updateCardFavButton() {
 
 function showWordOrPhraseCard(event, rawText, customX, customY, sourceEl) {
   if (event) event.stopPropagation();
+  hideKpPopover();
   const normalized = rawText.replace(/\s+/g, " ").trim().replace(/^[¿¡.,;:!?—\-"]+|[¿¡.,;:!?—\-"]+$/g, "").trim();
   if (!normalized) return;
 
@@ -4985,6 +5112,9 @@ document.addEventListener("click", (e) => {
   if (!e.target.closest("#wordCard") && !e.target.classList.contains("word-token")) {
     const sel = window.getSelection();
     if (!sel || !sel.toString().trim()) hideWordCard();
+  }
+  if (!e.target.closest("#kpPopover") && !e.target.closest(".kp-dot")) {
+    hideKpPopover();
   }
 });
 
@@ -5327,6 +5457,7 @@ function toggleTranslation() {
 // ==================== 12. 错题本视图 ====================
 function switchTab(tab) {
   hideWordCard();
+  hideKpPopover();
   stopTradeRecording();
   ["quiz", "listen", "mistakes", "vocab", "trade"].forEach(t => {
     const cap = t.charAt(0).toUpperCase() + t.slice(1);
@@ -6155,8 +6286,8 @@ function renderTradeListen(container, task) {
       </div>
 
       <div class="transcript-box ${answered ? "show" : ""}" id="tradeTranscriptBox">
-        <div style="font-size:12px;color:var(--ink-muted);margin-bottom:6px;">西语原文（点击任意单词可查词卡并收藏）：</div>
-        <div>${renderClickablePlainText(task.audioText)}</div>
+        <div style="font-size:12px;color:var(--ink-muted);margin-bottom:6px;">西语原文（悬停虚线短语看原位知识点 · 点击单词查词卡 · 手机点 ✦ 看解析）：</div>
+        <div>${renderAnnotatedTranscript(task.audioText, task.id)}</div>
         ${answered ? `<div style="margin-top:8px;font-size:14.5px;font-weight:500;color:var(--ink-secondary);border-top:1px solid var(--border);padding-top:8px;">${task.translation}</div>` : ""}
       </div>
     </div>
@@ -6693,8 +6824,8 @@ function renderListen() {
       </div>
 
       <div class="transcript-box ${answered ? "show" : ""}" id="listenTranscriptBox">
-        <div style="font-size:12px;color:var(--ink-muted);margin-bottom:6px;">西语原文（点击任意单词查词卡并可收藏）：</div>
-        <div>${renderClickablePlainText(task.audioText)}</div>
+        <div style="font-size:12px;color:var(--ink-muted);margin-bottom:6px;">西语原文（悬停虚线短语看原位知识点 · 点击单词查词卡 · 手机点 ✦ 看解析）：</div>
+        <div>${renderAnnotatedTranscript(task.audioText, task.id)}</div>
         ${answered ? `<div style="margin-top:8px;font-size:14.5px;font-weight:500;color:var(--ink-secondary);border-top:1px solid var(--border);padding-top:8px;">${task.translation}</div>` : ""}
       </div>
     </div>
@@ -6758,6 +6889,120 @@ function nextListenTask() {
   }
 }
 
+
+
+// ==================== 16.5 听力原文：原位知识点解析 ====================
+const LISTEN_KP_MAP = {"ls_a1_1": [{"phrase": "me llamo Diego", "type": "语法", "title": "反身动词 llamarse（名叫）", "detail": "字面意思是「我称呼自己为……」。不能漏掉反身代词 me，比如问别人名字是 ¿Cómo te llamas?。"}, {"phrase": "Tengo veinticuatro años", "type": "高频搭配", "title": "年龄用 tener 不用 ser", "detail": "西语表达岁数固定用 tener + 数字 + años（字面“拥有24年”），千万别受英语影响说成 *Soy 24 años。"}, {"phrase": "soy de Argentina", "type": "语法", "title": "ser de + 国家/城市", "detail": "说明国籍或出身属于固有身份，固定用 ser（soy / eres / es）+ de。"}], "ls_a1_2": [{"phrase": "Para mí", "type": "地道表达", "title": "点餐高频开场：给我来一份……", "detail": "在咖啡馆或餐厅点单时，直接说 Para mí + 食物/饮品（给我来……），比说 Yo quiero 更自然地道。"}, {"phrase": "un café con leche templada", "type": "生活文化", "title": "西班牙点咖啡温度词", "detail": "templada 是“温热的”（阴性配合 la leche）。点咖啡常用温度：caliente（热）、templada（温）、con hielo（加冰）。"}, {"phrase": "¿Cuánto es todo?", "type": "高频搭配", "title": "结账问总价", "detail": "问“一共多少钱？”最简短地道的口语就是 ¿Cuánto es todo? 或 ¿Cuánto es?。"}], "ls_a1_3": [{"phrase": "Los miércoles", "type": "语法", "title": "定冠词复数 + 星期 = 每周几", "detail": "说“某个周三”用 el miércoles；说“每周三（习惯）”就把冠词变复数 los miércoles，注意 miércoles 单复数同形。"}, {"phrase": "de nueve y media a once", "type": "高频搭配", "title": "起止时间：de ... a ...", "detail": "表示“从几点到几点”固定用 de + 起点 + a + 终点；半点用 y media（如九点半 nueve y media）。"}, {"phrase": "como en casa a las dos", "type": "生活文化", "title": "comer 专指吃午饭 + 具体钟点", "detail": "在西班牙 comer 单独用常特指“吃午饭”（西班牙人通常下午 2 点才吃午饭）；在具体几点钟前必须用 a las + 数字。"}], "ls_a1_4": [{"phrase": "tiene que seguir todo recto", "type": "语法", "title": "tener que + 动词原形（必须/得）", "detail": "指路时对陌生人用尊称 usted → tiene que；seguir todo recto 是固定短语“一直往前直走”。"}, {"phrase": "girar a la izquierda", "type": "高频搭配", "title": "左转 / 右转", "detail": "固定搭配：girar a la izquierda（左转）、girar a la derecha（右转）。"}, {"phrase": "está enfrente del banco", "type": "语法", "title": "位置用 estar + 缩合 del", "detail": "表示某地“在某处”一律用 estar（está）；enfrente de + el 必须缩合为 enfrente del（在……对面）。"}], "ls_a1_5": [{"phrase": "quería un kilo de naranjas", "type": "地道表达", "title": "礼貌购物用语 quería", "detail": "这里用过去未完成时 quería 不是指“过去想要”，而是西班牙人买东西、点餐时用来软化语气的礼貌说法（相当于 I'd like）。"}, {"phrase": "¿Las fresas están dulces hoy?", "type": "语法", "title": "estar 形容食物当下口感", "detail": "用 están 而不是 son，强调“今天这批草莓吃起来甜不甜”（当下的状态/口感）。"}, {"phrase": "me llevo las dos cosas", "type": "地道表达", "title": "llevarse（我买了/带走）", "detail": "逛街买菜决定要买时，西语不说 *compro esto，最地道的是说 Me lo llevo（这个我要了）或 Me llevo...。"}], "ls_a1_6": [{"phrase": "va a hacer mucho sol", "type": "语法", "title": "近将来时 + 天气动词 hacer", "detail": "va a + 动词原形表示“将要……”；说晴天/冷/热/刮风固定用 hacer（hace sol / hace calor / hace viento）。"}, {"phrase": "en cambio", "type": "高频搭配", "title": "转折连接词：相反 / 相比之下", "detail": "听力里非常容易出题的信号词！听到 en cambio 说明后面要讲截然相反的情况（这里对比南部和北部天气）。"}, {"phrase": "estará nublado", "type": "语法", "title": "简单将来时 + estar 表天气状态", "detail": "天气形容词“多云的 nublado”配 estar，不用 hacer；estará 是 estar 的将来时（将会是）。"}], "ls_a1_7": [{"phrase": "somos cuatro personas", "type": "地道表达", "title": "说家里有几口人用 ser", "detail": "西语表达“我家有四口人”常用 En mi familia somos cuatro（personas），字面是“在我们家我们是四个人”。"}, {"phrase": "mi hermana menor", "type": "高频搭配", "title": "妹妹 / 姐姐怎么区分", "detail": "hermana 既可以是姐姐也可以是妹妹，加上 menor 就是“妹妹”，加上 mayor 就是“姐姐”。"}, {"phrase": "toca muy bien el piano", "type": "高频搭配", "title": "弹奏乐器用 tocar", "detail": "不要直译成 jugar！西语演奏乐器固定用 tocar + 定冠词 + 乐器（如 tocar la guitarra / el piano）。"}], "ls_a1_8": [{"phrase": "a nombre de Carmen Ruiz", "type": "高频搭配", "title": "以……的名义预订", "detail": "住酒店、订餐厅报预订人姓名时，固定用 a nombre de + 姓名（如：una reserva a nombre de...）。"}, {"phrase": "para tres noches", "type": "语法", "title": "para + 住宿时长", "detail": "预订房间说“订三晚”常用 para tres noches。"}, {"phrase": "¿El desayuno está incluido", "type": "语法", "title": "estar + 过去分词（处于某种状态）", "detail": "incluido 来自 incluir（包含），与 estar 连用表示“是否包含在内”，且要和主语保持性数一致（el desayuno → incluido）。"}], "ls_a1_9": [{"phrase": "a las ocho y cuarto", "type": "听力考点", "title": "时间陷阱：y cuarto（一刻/15分）", "detail": "cuarto 是“四分之一（15分钟）”，经常和 cuatro（4）听混！八点一刻 = las ocho y cuarto（8:15）。"}, {"phrase": "nos vemos en la puerta", "type": "地道表达", "title": "约见面固定说法 nos vemos", "detail": "verse 的相互动词用法，字面“我们互相看见”，实际就是“我们……见”（如：Nos vemos mañana 明天见）。"}], "ls_a1_10": [{"phrase": "con destino a Sevilla", "type": "高频搭配", "title": "开往……（交通广播高频）", "detail": "火车站和机场广播的绝对高频词组：con destino a + 目的地城市。"}, {"phrase": "a las diez en punto", "type": "地道表达", "title": "整点表达：en punto", "detail": "在时间后面加上 en punto 表示“准点、整”（如：十点整 a las diez en punto）。"}, {"phrase": "lleguen quince minutos antes", "type": "语法", "title": "广播尊称命令式 lleguen", "detail": "对广大乘客（ustedes）发礼貌提示时使用尊称复数命令式：llegar → lleguen（请大家到达）。"}], "ls_a1_11": [{"phrase": "la talla M me queda un poco pequeña", "type": "地道表达", "title": "quedar 形容衣服合不合身", "detail": "试衣服最核心动词 quedar（用法同 gustar）：me queda pequeña（我穿着小）、me queda bien（我穿着合身/好看）。"}, {"phrase": "en el almacén", "type": "词汇", "title": "almacén（仓库/后仓）", "detail": "逛服装店发现架子上没码时，可以问 ¿Tiene otra talla en el almacén?（后仓还有别的码吗？）。"}], "ls_a1_12": [{"phrase": "En mi tiempo libre", "type": "高频搭配", "title": "在我的业余时间", "detail": "聊兴趣爱好万能开场白：En mi tiempo libre...（相当于 In my free time）。"}, {"phrase": "me encanta cocinar", "type": "语法", "title": "encantar（超喜欢）用法同 gustar", "detail": "比 me gusta 程度更强，接动词原形（cocinar）或单数名词用 encanta，接复数名词用 encantan。"}, {"phrase": "No me gusta nada", "type": "地道表达", "title": "一点也不喜欢（双重否定）", "detail": "西语否定句里 no ... nada 是标准加强否定，表示“一点也不……”，千万别漏了前面的 no。"}], "ls_a2_1": [{"phrase": "El mes pasado fui a Lisboa", "type": "语法", "title": "简单过去时：已结束的过去时间", "detail": "el mes pasado（上个月）已彻底结束，所以用 ir 的简单过去时 fui（我去了）。"}, {"phrase": "Nos quedamos cuatro días", "type": "高频搭配", "title": "quedarse（停留/住了几天）", "detail": "旅行中说“在某地待了/住了几天”最地道的是反身动词 quedarse，-ar 动词 nosotros 的简单过去时与现在时同形。"}, {"phrase": "sacamos cientos de fotos", "type": "地道表达", "title": "拍照用 sacar fotos / hacer fotos", "detail": "西语说“拍照”常用 sacar fotos（拉美和西班牙都常用）或 hacer fotos；cientos de 表示“数以百计的”。"}], "ls_a2_2": [{"phrase": "desde ayer por la tarde", "type": "高频搭配", "title": "desde（自从……起）", "detail": "描述症状从过去一直持续到现在，常用 desde + 起点时间 + 一般现在时（tengo fiebre）。"}, {"phrase": "me duele mucho la garganta", "type": "语法", "title": "doler（疼）倒装用法", "detail": "用法和 gustar 完全一样！单数部位（la garganta 喉咙）用 duele，复数部位（los pies 脚）用 duelen。"}, {"phrase": "no he podido ir a trabajar", "type": "语法", "title": "现在完成时 + esta mañana", "detail": "esta mañana（今天早上，属于“今天”这个还没结束的时间段）搭配现在完成时 he podido（我没能）。"}], "ls_a2_3": [{"phrase": "cocina equipada", "type": "生活词汇", "title": "租房高频词：设施齐全", "detail": "equipar（配备）的过去分词作形容词，cocina equipada 指冰箱、炉灶等厨电齐全的厨房。"}, {"phrase": "ochocientos euros al mes", "type": "高频搭配", "title": "频率表达：al mes（每月）", "detail": "“每月/每天/每周”固定用 a + el = al（al día 每天、al mes 每月、al año 每年）。"}, {"phrase": "la luz y el agua se pagan aparte", "type": "听力考点", "title": "无人称 se + aparte（另付）", "detail": "租房听力经典考点！la luz 这里指“电费”，se pagan aparte 意思是“需要另外单独支付”（不含在房租里）。"}], "ls_a2_4": [{"phrase": "Cuando era niño", "type": "语法", "title": "过去未完成时：回忆童年背景", "detail": "ser 的过去未完成时是不规则的 era，几乎所有“我小时候……”的句子都以 Cuando era niño/niña 开头。"}, {"phrase": "todos los veranos íbamos", "type": "语法", "title": "过去习惯动作（ir → íbamos）", "detail": "描述过去每年反复发生的事，用过去未完成时。ir 是全西语仅有的 3 个不规则过去未完成时动词之一（iba / íbamos）。"}, {"phrase": "así que", "type": "高频搭配", "title": "因果连词：所以 / 因此", "detail": "口语极高频的连接词，相当于 English 的 so（前因：没网 → 后果：在街上玩到十点）。"}], "ls_a2_5": [{"phrase": "me ha surgido una reunión urgente", "type": "地道表达", "title": "surgir（临时冒出/突发）", "detail": "职场请假或改约神句！字面“一场紧急会议突然冒出来找我了”，比 decir tengo una reunión 更显突发和礼貌。"}, {"phrase": "¿Podríamos cambiarla para el viernes", "type": "语法", "title": "条件式表委婉 + 宾语代词 la", "detail": "podríamos（我们可以……吗）用条件式让请求极其客气；cambiarla 里的 la 指代前面提到的阴性名词 la cita（预约）。"}], "ls_a2_6": [{"phrase": "He vivido en las dos ciudades", "type": "语法", "title": "现在完成时表人生经历", "detail": "不强调具体过去哪一年，只强调“我迄今为止有过在两城居住的经历”，用现在完成时 he vivido。"}, {"phrase": "tiene muchísimos museos", "type": "语法", "title": "绝对最高级 -ísimo（非常多）", "detail": "在形容词/副词词尾加 -ísimo 相当于“极其/多得多”，如 mucho → muchísimo，且要跟着后面的 museos 变阳性复数。"}, {"phrase": "el clima es más suave", "type": "语法", "title": "阳性例外词 el clima + 比较级", "detail": "注意 clima 虽以 -a 结尾却是阳性（el clima）；más suave 这里形容冬天气候“更温和/不刺骨”。"}], "ls_a2_7": [{"phrase": "antes de pedir quería avisarle", "type": "语法", "title": "antes de + 动词原形 + 礼貌 quería", "detail": "antes de 后面直接跟动词原形（pedir 点餐）；quería avisarle（想提醒您一下）中的 le 是尊称间接宾语“您”。"}, {"phrase": "soy alérgico a los frutos secos", "type": "生活词汇", "title": "食物过敏表达", "detail": "固定搭配 ser alérgico/a a + 过敏原；los frutos secos 统称“坚果/干果”。"}, {"phrase": "¿La ensalada de la casa lleva nueces", "type": "地道表达", "title": "llevar 询问菜品配料", "detail": "餐厅问“这道菜里放没放某配料”固定用动词 llevar（如：¿Lleva cebolla? 里面放洋葱了吗？）。"}], "ls_a2_8": [{"phrase": "vuelvo el lunes veintidós", "type": "语法", "title": "一般现在时表确定的近期安排", "detail": "就像中文说“我明天开始休假、22号回来”，西语也常用一般现在时（empiezo / vuelvo）表示已敲定的日程。"}, {"phrase": "Ya he dejado el informe", "type": "语法", "title": "ya + 现在完成时（已经……）", "detail": "ya（已经）+ 现在完成时强调动作已经完成且结果对现在有效（报告现在就在文件夹里）。"}, {"phrase": "escríbeme un mensaje", "type": "语法", "title": "肯定命令式 + 宾语代词后置连写", "detail": "对平辈同事发指令用 tú 命令式 escribe，把代词 me 直接粘在后面，为了保住原重音位置加上重音符号 → escríbeme。"}], "tr_l1": [{"phrase": "Estamos interesados en", "type": "外贸高频", "title": "estar interesado/a en（对……感兴趣）", "detail": "客户询盘最经典的开场句型，后面直接接产品名词或动词原形。"}, {"phrase": "el pedido mínimo", "type": "外贸术语", "title": "MOQ 最小起订量", "detail": "也可以说 cantidad mínima de pedido，是外贸沟通中问价前必问的指标。"}, {"phrase": "precio FOB Shanghái", "type": "外贸术语", "title": "FOB 离岸价（船上交货）", "detail": "卖方负责把货装到上海港的船上并承担装船前费用，海运费和保险由买家承担。"}], "tr_l2": [{"phrase": "antes del quince de mayo", "type": "听力考点", "title": "截止日期：antes de + 日期", "detail": "西语日期永远是“日 + de + 月”（15 de mayo），且日期前的 el 与 de 缩合为 del。"}, {"phrase": "terminar la producción en veinte días", "type": "外贸高频", "title": "en + 时间段 = 在……时间内完成", "detail": "询问能否在 20 天内完工交货：en veinte días（在20天之内）。"}], "tr_l3": [{"phrase": "Antes de confirmar el pedido", "type": "语法", "title": "antes de + 动词原形", "detail": "外贸流程常见条件句开头：“在确认订单之前……”，confirmar el pedido = 确认下单。"}, {"phrase": "pagar los gastos de envío", "type": "外贸术语", "title": "gastos de envío（运费）", "detail": "客户说用自己的 DHL 账号（cuenta de DHL）付运费，也就是我们常说的“快递到付”。"}], "tr_l4": [{"phrase": "doce dólares por unidad", "type": "外贸术语", "title": "单价表达：por unidad / por pieza", "detail": "报价必听结构：价格 + por unidad（每件/每个），相当于 per unit。"}, {"phrase": "hacernos un descuento del diez por ciento", "type": "外贸高频", "title": "打折表达 + 百分比", "detail": "hacer un descuento（打折）+ nos（给我们）粘成 hacernos；百分比固定说成“数字 + por ciento”（10% = diez por ciento）。"}], "tr_l5": [{"phrase": "treinta por ciento de depósito", "type": "外贸术语", "title": "30% 预付定金", "detail": "depósito = 定金/押金；外贸最标准的付款条款是 30% depósito + 70% saldo（尾款/el resto）antes del envío（发货前）。"}, {"phrase": "por transferencia bancaria", "type": "外贸术语", "title": "银行电汇 (T/T)", "detail": "transferencia bancaria 即外贸常说的 T/T 银行转账。"}, {"phrase": "envíenos la factura proforma", "type": "外贸术语", "title": "形式发票 (PI) + 尊称命令式", "detail": "factura proforma 就是 PI（形式发票），买家凭它去银行打定金；envíenos = 请发给我们。"}], "tr_l6": [{"phrase": "hay congestión en el puerto", "type": "外贸术语", "title": "港口拥堵 / 塞港", "detail": "海运延误常见原因：congestión en el puerto（港口拥堵）、inspección de aduana（海关查验）。"}, {"phrase": "tiene un retraso de cuatro días", "type": "外贸高频", "title": "延误几天：retraso de + 天数", "detail": "retraso（延误/晚点）是物流沟通最高频词之一。"}, {"phrase": "El barco saldrá el próximo martes", "type": "语法", "title": "不规则简单将来时 saldrá", "detail": "salir（出发/开船）的将来时不规则，词干变 saldr- → saldrá（将会开船）。"}], "tr_l7": [{"phrase": "Acabamos de recibir el pedido", "type": "语法", "title": "acabar de + 原形 = 刚刚做完某事", "detail": "极其高频的 A2 句型！相当于英语的 have just done，这里表示“我们刚刚收到这批货”。"}, {"phrase": "tres cajas llegaron rotas", "type": "语法", "title": "到达时的状态：llegar + 形容词", "detail": "rotas（破损的，阴性复数配合 cajas）直接跟在 llegaron 后面，生动表达“到货时箱子是破的”。"}, {"phrase": "faltan veinte unidades", "type": "外贸高频", "title": "faltar（缺少/少了）", "detail": "用法同 gustar，少了复数件数用 faltan（少了 20 件），少了单数用 falta。"}], "tr_l8": [{"phrase": "la semana que viene", "type": "地道表达", "title": "下周（口语最常用）", "detail": "口语里说“下周”比 la próxima semana 更常说 la semana que viene（字面“即将到来的那周”）。"}, {"phrase": "¿Podemos reunirnos el jueves", "type": "语法", "title": "反身/相互动词 reunirse（碰面/开会）", "detail": "reunir + nos 表示“我们聚在一起开会/碰面”；具体星期几前加定冠词 el（el jueves 在周四）。"}], "tr_l9": [{"phrase": "Como este pedido supera", "type": "语法", "title": "放句首的 Como = 因为/鉴于", "detail": "大坑提醒！como 放在句子最开头引导从句时，意思不是“像……一样”，而是“因为/既然”（相当于 Since...）。"}, {"phrase": "carta de crédito a la vista", "type": "外贸术语", "title": "即期信用证 (L/C at sight)", "detail": "carta de crédito = 信用证（L/C）；a la vista = 即期（见单即付），大额订单常见结算方式。"}, {"phrase": "en lugar de", "type": "高频搭配", "title": "而不是 / 代替（instead of）", "detail": "听力对比信号词！听到 en lugar de 说明前面的是客户要选的，后面的是客户放弃的。"}], "tr_l10": [{"phrase": "Para vender este aparato en Europa", "type": "语法", "title": "para + 动词原形（为了……）", "detail": "表达目的固定用 para，不能用 por。"}, {"phrase": "el certificado CE", "type": "外贸术语", "title": "欧盟 CE 安全认证", "detail": "电子电器类产品进入欧盟市场的强制合规认证。"}, {"phrase": "¿Pueden enviarnos una copia", "type": "外贸高频", "title": "委婉请求 + 代词后置", "detail": "poder + 动词原形时，代词 nos 可以粘在原形后面（enviarnos 发给我们），也可以放前面（¿Nos pueden enviar...?）。"}], "tr_l11": [{"phrase": "cuántas piezas caben en cada caja", "type": "外贸高频", "title": "caber（装得下/容纳）", "detail": "外贸问装箱率（一箱装多少个）的灵魂动词 caber，第三人称复数是 caben。"}, {"phrase": "el peso bruto total", "type": "外贸术语", "title": "总毛重 (Gross Weight)", "detail": "外贸装箱单必背一对词：peso bruto（毛重，含包装箱）vs peso neto（净重，不含包装）。"}, {"phrase": "el coste del flete marítimo", "type": "外贸术语", "title": "海运费 (Ocean Freight)", "detail": "flete 专指货运费；flete marítimo = 海运费，flete aéreo = 空运费。"}], "tr_l12": [{"phrase": "la muestra personalizada", "type": "外贸术语", "title": "定制样品 (Customized Sample)", "detail": "personalizada（定制的/印Logo改规格的），通常比普通现货样品收费高。"}, {"phrase": "¿se descuenta ese dinero de la factura final?", "type": "外贸高频", "title": "无人称/被动 se + descontar（抵扣）", "detail": "外贸谈打样费最高频问题：se descuenta de... 意思是“会从……里扣除/抵扣（即下单退样费）”。"}]};
+let kpHideTimer = null;
+let currentKpPhrase = "";
+let activeKpSpanEl = null;
+
+function renderAnnotatedTranscript(text, taskId) {
+  const pts = LISTEN_KP_MAP[taskId];
+  if (!pts || pts.length === 0) return renderClickablePlainText(text);
+
+  // 找出所有不重叠的知识点区间
+  const matches = [];
+  pts.forEach((p, idx) => {
+    const pos = text.indexOf(p.phrase);
+    if (pos !== -1) {
+      matches.push({ start: pos, end: pos + p.phrase.length, idx });
+    }
+  });
+  matches.sort((a, b) => a.start - b.start);
+
+  const cleanMatches = [];
+  let cursor = 0;
+  for (const m of matches) {
+    if (m.start >= cursor) {
+      cleanMatches.push(m);
+      cursor = m.end;
+    }
+  }
+
+  let out = "";
+  let pos = 0;
+  for (const m of cleanMatches) {
+    if (m.start > pos) {
+      out += renderClickablePlainText(text.slice(pos, m.start));
+    }
+    const seg = text.slice(m.start, m.end);
+    out += `<span class="kp-span" onmouseenter="onKpHover(event, '${taskId}', ${m.idx}, this)" onmouseleave="scheduleHideKp()">${renderClickablePlainText(seg)}<sup class="kp-dot" onclick="onKpTap(event, '${taskId}', ${m.idx}, this)" title="查看原位知识点解析">✦</sup></span>`;
+    pos = m.end;
+  }
+  if (pos < text.length) {
+    out += renderClickablePlainText(text.slice(pos));
+  }
+  return out;
+}
+
+function showKpPopover(taskId, idx, anchorEl) {
+  const pts = LISTEN_KP_MAP[taskId];
+  if (!pts || !pts[idx]) return;
+  const kp = pts[idx];
+  cancelHideKp();
+  hideWordCard();
+
+  if (activeKpSpanEl && activeKpSpanEl !== anchorEl) {
+    activeKpSpanEl.classList.remove("kp-active");
+  }
+  activeKpSpanEl = anchorEl.classList.contains("kp-span") ? anchorEl : anchorEl.closest(".kp-span");
+  if (activeKpSpanEl) activeKpSpanEl.classList.add("kp-active");
+
+  currentKpPhrase = kp.phrase;
+  document.getElementById("kpType").textContent = kp.type || "知识点";
+  document.getElementById("kpPhrase").textContent = kp.phrase;
+  document.getElementById("kpTitle").textContent = kp.title;
+  document.getElementById("kpDetail").textContent = kp.detail;
+
+  const pop = document.getElementById("kpPopover");
+  pop.classList.add("show");
+
+  const rect = (activeKpSpanEl || anchorEl).getBoundingClientRect();
+  const popW = 330;
+  const popH = pop.offsetHeight || 150;
+  const left = Math.min(Math.max(12, rect.left + rect.width / 2 - popW / 2), window.innerWidth - popW - 12);
+  const top = (rect.top - popH - 10 > 12) ? (rect.top - popH - 10) : Math.min(window.innerHeight - popH - 12, rect.bottom + 10);
+
+  pop.style.left = left + "px";
+  pop.style.top = top + "px";
+}
+
+function onKpHover(event, taskId, idx, el) {
+  if (window.matchMedia && window.matchMedia("(hover: none)").matches) return;
+  showKpPopover(taskId, idx, el);
+}
+
+function onKpTap(event, taskId, idx, el) {
+  event.stopPropagation();
+  const span = el.closest(".kp-span") || el;
+  const pop = document.getElementById("kpPopover");
+  if (pop.classList.contains("show") && activeKpSpanEl === span) {
+    hideKpPopover();
+  } else {
+    showKpPopover(taskId, idx, span);
+  }
+}
+
+function scheduleHideKp() {
+  if (window.matchMedia && window.matchMedia("(hover: none)").matches) return;
+  clearTimeout(kpHideTimer);
+  kpHideTimer = setTimeout(hideKpPopover, 180);
+}
+
+function cancelHideKp() {
+  clearTimeout(kpHideTimer);
+}
+
+function hideKpPopover() {
+  clearTimeout(kpHideTimer);
+  const pop = document.getElementById("kpPopover");
+  if (pop) pop.classList.remove("show");
+  if (activeKpSpanEl) {
+    activeKpSpanEl.classList.remove("kp-active");
+    activeKpSpanEl = null;
+  }
+}
 
 // ==================== 17. GitHub Gist 云端自动同步（手机 & 电脑无缝同步） ====================
 const SYNC_CFG_KEY = "es_quiz_github_sync_cfg_v1";
